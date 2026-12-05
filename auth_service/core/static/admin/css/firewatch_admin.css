@@ -1,0 +1,375 @@
+/* ================================================================
+   FireWatch Django Admin — forest-green administration theme
+   Replace: auth_service/core/static/admin/css/firewatch_admin.css
+   ================================================================ */
+
+:root {
+  color-scheme: light;
+  --fw-forest: #123d2d;
+  --fw-forest-dark: #0d3023;
+  --fw-forest-mid: #1c6044;
+  --fw-green: #087044;
+  --fw-green-hover: #075a37;
+  --fw-green-soft: #dcece0;
+  --fw-green-pale: #edf5ef;
+  --fw-gold: #f4b63f;
+  --fw-ink: #17251d;
+  --fw-text: #293a30;
+  --fw-muted: #647268;
+  --fw-border: #d3ded6;
+  --fw-page: #f4f6f4;
+  --fw-white: #fff;
+  --fw-red: #a12d2d;
+  --fw-red-soft: #fff0ed;
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--fw-page);
+  color: var(--fw-ink);
+}
+
+body, input, textarea, select, button {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+body { line-height: 1.5; }
+a, a:link, a:visited { color: #126342; }
+a:hover, a:focus { color: #073d28; }
+
+/* Top FireWatch header */
+#header {
+  min-height: 80px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 12px 28px;
+  background: linear-gradient(105deg, var(--fw-forest-dark), #194b37 72%, #123b2b);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(10 40 27 / 16%);
+}
+#branding { display: flex; align-items: center; min-width: 0; }
+#site-name { margin: 0; }
+.firewatch-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  color: #fff !important;
+  text-decoration: none !important;
+}
+.firewatch-brand__mark {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #ffc957, #efa72b);
+  color: #173323;
+  font-size: 23px;
+  font-weight: 950;
+  letter-spacing: -1.5px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 3px 8px rgb(0 0 0 / 15%);
+}
+.firewatch-brand strong,
+.firewatch-brand small { display: block; line-height: 1.2; }
+.firewatch-brand strong { color: #fff; font-size: 24px; font-weight: 850; letter-spacing: -.5px; }
+.firewatch-brand small { margin-top: 3px; color: #dcebe1; font-size: 15px; }
+#user-tools {
+  margin-left: auto;
+  padding: 0;
+  color: #edf6ef;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#user-tools a { color: #fff !important; font-weight: 650; text-decoration: none; }
+#user-tools a:hover { text-decoration: underline; }
+
+/* Breadcrumb strip */
+div.breadcrumbs {
+  padding: 12px 28px;
+  background: linear-gradient(90deg, #dcecdf, #eaf3eb);
+  color: #244332;
+  border: 0;
+  border-bottom: 1px solid #cbdccf;
+  font-size: 14px;
+}
+div.breadcrumbs a { color: #155b3b; font-weight: 600; }
+
+/* Main page area */
+#container { background: var(--fw-page); }
+#content {
+  max-width: none;
+  padding: 24px 24px 36px;
+  background: var(--fw-page);
+}
+#content h1 {
+  margin: 0 0 18px;
+  color: #174632;
+  font-size: 27px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -.45px;
+}
+#content h2, #content h3 { color: #1c3e2c; }
+#content p, #content label, .help, .helptext, .quiet, .form-row p { color: var(--fw-text); }
+.help, .helptext, .quiet, .form-row p { font-size: 12px; line-height: 1.55; }
+
+/* Django 5+ left navigation sidebar */
+#nav-sidebar {
+  width: 272px;
+  min-width: 272px;
+  background: linear-gradient(180deg, #123e2e, #0e3326 80%, #0b2c21);
+  border: 0;
+  box-shadow: 2px 0 8px rgb(10 40 27 / 12%);
+}
+#nav-sidebar a,
+#nav-sidebar a:link,
+#nav-sidebar a:visited {
+  color: #f0f6f1;
+  text-decoration: none;
+}
+#nav-sidebar a:hover,
+#nav-sidebar a:focus {
+  color: #fff;
+  background: #236347;
+}
+#nav-sidebar .current-app > .section,
+#nav-sidebar .current-model {
+  background: #286b4c;
+  color: #fff;
+  border-left: 4px solid var(--fw-gold);
+}
+#nav-sidebar .current-model a,
+#nav-sidebar .current-app > .section a { color: #fff; font-weight: 750; }
+#nav-sidebar .section { color: #fff; font-weight: 800; }
+#nav-sidebar . app-label { color: #fff; }
+#nav-sidebar input[type="search"] {
+  margin: 12px;
+  width: calc(100% - 24px);
+  background: #fff !important;
+  color: var(--fw-ink) !important;
+}
+#nav-sidebar .toggle-nav-sidebar {
+  background: #1c6044;
+  color: #fff;
+  border: 0;
+}
+#toggle-nav-sidebar { background: #1c6044; color: #fff; }
+
+/* Dashboard modules and changelist tables */
+.module,
+.inline-group,
+#changelist,
+.submit-row {
+  background: var(--fw-white);
+  border: 1px solid var(--fw-border);
+  border-radius: 9px;
+  box-shadow: 0 1px 2px rgb(22 48 32 / 4%);
+  overflow: hidden;
+}
+.module h2,
+.module caption,
+.inline-group h2 {
+  padding: 12px 15px;
+  background: linear-gradient(90deg, #dcece0, #eaf3eb);
+  color: #173f2c;
+  font-size: 15px;
+  font-weight: 800;
+}
+.module table { width: 100%; }
+.module table th,
+#result_list thead th {
+  background: #e5efe7;
+  color: #172a1f;
+  font-weight: 800;
+}
+.module table td,
+.module table th,
+#result_list td,
+#result_list th {
+  padding: 11px 13px;
+  border-bottom: 1px solid #dce5de;
+  vertical-align: middle;
+}
+#content table { color: var(--fw-ink); }
+#content table a { color: #155c3c; font-weight: 650; }
+#result_list tbody tr:nth-child(even) { background: #fbfcfb; }
+#result_list tbody tr:hover td,
+.module tbody tr:hover td { background: #f0f7f2; }
+.row1, .row2 { background: #fff; }
+
+/* Search bar, filters and pagination */
+#changelist { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+#changelist-form { min-width: 0; }
+#toolbar,
+.paginator,
+#changelist .actions {
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--fw-border);
+  border-radius: 8px;
+  color: var(--fw-text);
+}
+#toolbar { margin-bottom: 16px; }
+#changelist-filter {
+  background: #fff;
+  border: 1px solid var(--fw-border);
+  border-radius: 9px;
+  color: var(--fw-text);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgb(22 48 32 / 4%);
+}
+#changelist-filter h2 {
+  padding: 12px 15px;
+  background: linear-gradient(90deg, #0f603d, #16734a);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+}
+#changelist-filter h3 {
+  margin: 0;
+  padding: 10px 14px 5px;
+  color: #1d3024;
+  font-size: 13px;
+  font-weight: 800;
+}
+#changelist-filter ul { padding: 0 14px 10px; }
+#changelist-filter li { margin: 4px 0; }
+#changelist-filter a { color: #17623f; text-decoration: none; }
+#changelist-filter a:hover { text-decoration: underline; }
+#changelist-filter li.selected a { color: #0b5736; font-weight: 850; }
+.paginator { margin-top: 12px; }
+
+/* Inputs */
+input, textarea, select,
+.vTextField, .vLargeTextField, .vURLField, .vIntegerField {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #b8c7bc !important;
+  border-radius: 6px;
+  background: #fff !important;
+  color: #17251d !important;
+}
+textarea { min-height: 95px; }
+input::placeholder, textarea::placeholder { color: #68766d !important; opacity: 1; }
+input:focus, textarea:focus, select:focus {
+  outline: 3px solid #c7e4d1;
+  border-color: #19734a !important;
+}
+input[type="checkbox"], input[type="radio"] {
+  min-height: auto;
+  accent-color: #147247;
+}
+label, .required label { color: #20372a !important; font-weight: 700; }
+fieldset { border-color: var(--fw-border); border-radius: 8px; }
+fieldset h2 { color: #1c4430; }
+.selector, .selector-available, .selector-chosen { color: var(--fw-ink); }
+
+/* Buttons and action controls */
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button,
+.object-tools a,
+button {
+  padding: 8px 14px !important;
+  border: 1px solid var(--fw-green) !important;
+  border-radius: 7px !important;
+  background: var(--fw-green) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+  text-decoration: none !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+.button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover,
+.submit-row input:hover,
+a.button:hover,
+.object-tools a:hover,
+button:hover {
+  background: var(--fw-green-hover) !important;
+  border-color: var(--fw-green-hover) !important;
+  color: #fff !important;
+}
+.button.default,
+input[type="submit"].default,
+.submit-row input.default {
+  background: var(--fw-gold) !important;
+  border-color: #d99a28 !important;
+  color: #233126 !important;
+}
+.deletelink, a.deletelink, .deletelink-box a {
+  background: var(--fw-red-soft) !important;
+  border: 1px solid #e0b2ad !important;
+  color: var(--fw-red) !important;
+}
+.deletelink:hover, a.deletelink:hover {
+  background: #ffe1dc !important;
+  color: #751d1d !important;
+}
+.object-tools { margin-top: 0; }
+.submit-row { padding: 14px; }
+
+/* Status messages and validation */
+.errornote, ul.errorlist, .errorlist li {
+  color: #8b2020 !important;
+  background: #fff0ed;
+  border-color: #e7b9b4;
+}
+.messagelist li {
+  padding: 11px 14px;
+  border-radius: 7px;
+  color: #173d2d;
+  font-weight: 700;
+}
+.messagelist li.success { background: #e1f2e6; }
+.messagelist li.warning { background: #fff4d9; color: #674500; }
+.messagelist li.error { background: #fff0ed; color: #8b2020; }
+#footer { color: var(--fw-muted); }
+
+/* Responsive layout */
+@media (max-width: 1024px) {
+  #nav-sidebar { width: 230px; min-width: 230px; }
+  #content { padding: 20px 17px 30px; }
+  #content h1 { font-size: 24px; }
+}
+@media (max-width: 767px) {
+  #header { min-height: 66px; padding: 9px 13px; }
+  .firewatch-brand__mark { width: 43px; height: 43px; font-size: 19px; }
+  .firewatch-brand strong { font-size: 19px; }
+  .firewatch-brand small { font-size: 12px; }
+  #user-tools { font-size: 11px; }
+  div.breadcrumbs { padding: 10px 13px; }
+  #content { padding: 14px 12px 24px; }
+  #content h1 { font-size: 21px; }
+  #changelist-filter { margin-top: 14px; }
+  #nav-sidebar { width: 250px; min-width: 250px; }
+  #result_list { display: block; overflow-x: auto; }
+}
+
+
+/* Additional contrast and control fixes for Django 5.x admin widgets. */
+#content, #content-main, .change-form, .change-list, .dashboard { color: #17251d !important; }
+#content .form-row, #content .aligned .form-row { border-bottom: 1px solid #e1e8e2; padding: 12px 0; }
+#content .form-row label, #content .aligned label, #content .field-box label { color: #172f22 !important; }
+#content .form-row .help, #content .form-row .helptext, #content .help, #content .helptext { color: #46584b !important; }
+select, select option, select[multiple], .selector select { color: #17251d !important; background: #fff !important; }
+select[multiple] { min-height: 150px; }
+.selector, .selector-available, .selector-chosen, .selector select { background: #fff !important; color: #17251d !important; }
+.selector h2, .selector-available h2, .selector-chosen h2 { color: #173f2c !important; background: #e5efe7 !important; }
+.selector .selector-available, .selector .selector-chosen { border-color: #c6d5ca !important; }
+#result_list tbody th, #result_list tbody td { color: #17251d !important; }
+#result_list tbody tr:nth-child(even) th, #result_list tbody tr:nth-child(even) td { background: #f6f9f6 !important; }
+#result_list tbody tr:hover th, #result_list tbody tr:hover td { background: #eaf4ec !important; }
+.readonly, .form-row .readonly, .vTextField[readonly] { color: #34483a !important; background: #eef2ee !important; }
+fieldset.module, .inline-group { margin-bottom: 18px; }
+.submit-row { position: sticky; bottom: 0; z-index: 5; }
+@media (prefers-reduced-motion: no-preference) {
+  input, textarea, select, button { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+}

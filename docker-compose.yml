@@ -1,0 +1,200 @@
+name: wamsfirewatch
+
+# Independent WAMS stack: it never references FireWatch external volumes.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: wamsfirewatch
+      POSTGRES_USER: wamsfirewatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wamsfirewatch_dev_password}
+    volumes:
+      - wamsfirewatch_pgdata:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/01-service-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wamsfirewatch -d wamsfirewatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: wamsfirewatch
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-wamsfirewatch_dev_password}
+    ports: ["127.0.0.1:15673:15672"]
+    volumes: ["wamsfirewatch_rabbitmq_data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  consul:
+    image: hashicorp/consul:1.20
+    command: ["agent", "-server", "-bootstrap-expect=1", "-ui", "-client=0.0.0.0", "-config-dir=/consul/config"]
+    ports:
+      - "18500:8500"
+    volumes:
+      - ./deploy/consul/local-services.json:/consul/config/services.json:ro
+      - wamsfirewatch_consul_data:/consul/data
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  traefik:
+    image: traefik:v3.3
+    command:
+      - "--providers.consulcatalog=true"
+      - "--providers.consulcatalog.endpoint.address=consul:8500"
+      - "--providers.consulcatalog.exposedbydefault=false"
+      - "--providers.consulcatalog.refreshinterval=10s"
+      - "--entrypoints.web.address=:80"
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+      - "--log.level=INFO"
+    ports:
+      - "18080:80"
+      # Keep the development dashboard reachable only from this machine.
+      - "127.0.0.1:18081:8080"
+    depends_on:
+      consul: {condition: service_healthy}
+  auth-service:
+    build: ./auth_service
+    ports:
+      - "127.0.0.1:18111:8010"
+    environment: &django_env
+      DB_HOST: postgres
+      DB_NAME: wamsfirewatch_auth
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-wamsfirewatch_dev_password}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-replace-this-secret-in-production}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-service-token}
+    # Collect Admin CSS/JS every time this container starts, including after recreation.
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py shell -c \"from core.ensure_schema import ensure_core_schema; ensure_core_schema()\" && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+    depends_on: {postgres: {condition: service_healthy}}
+        
+  report-service:
+    build: ./report_service
+    ports: ["127.0.0.1:18112:8010"]
+    environment:
+      <<: *django_env
+      DB_NAME: wamsfirewatch_reports
+      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD:-wamsfirewatch_dev_password}@rabbitmq:5672/%2F
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py shell -c \"from core.ensure_schema import ensure_core_schema; ensure_core_schema()\" && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"], interval: 10s, timeout: 3s, retries: 15}
+    depends_on: {postgres: {condition: service_healthy}, rabbitmq: {condition: service_healthy}}
+  geolocation-service:
+    build: ./geolocation_service
+    ports: ["127.0.0.1:18113:8010"]
+    environment:
+      <<: *django_env
+      DB_NAME: wamsfirewatch_geo
+      AUTH_SERVICE_URL: http://auth-service:8010
+      REPORT_SERVICE_URL: http://report-service:8010
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py migrate --noinput && python manage.py shell -c "from core.ensure_schema import ensure_core_schema; ensure_core_schema()" && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"], interval: 10s, timeout: 3s, retries: 15}
+    depends_on: {postgres: {condition: service_healthy}}
+  media-service:
+    build: ./media_service
+    ports: ["127.0.0.1:18114:8010"]
+    environment:
+      <<: *django_env
+      DB_NAME: wamsfirewatch_media
+      MEDIA_ROOT: /data
+    volumes: ["wamsfirewatch_media_files:/data"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"], interval: 10s, timeout: 3s, retries: 15}
+    depends_on: {postgres: {condition: service_healthy}}
+  notification-service:
+    build: ./notification_service
+    ports: ["127.0.0.1:18115:8010"]
+    environment:
+      <<: *django_env
+      DB_NAME: wamsfirewatch_notifications
+      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN:-dev-notification-token}
+      AUTH_SERVICE_URL: http://auth-service:8010
+      GEO_SERVICE_URL: http://geolocation-service:8010
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-service-token}
+      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD:-wamsfirewatch_dev_password}@rabbitmq:5672/%2F
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-FireWatch <no-reply@firewatch.local>}
+    command: ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"], interval: 10s, timeout: 3s, retries: 15}
+    depends_on: {postgres: {condition: service_healthy}, auth-service: {condition: service_healthy}, rabbitmq: {condition: service_healthy}}
+  notification-worker:
+    build: ./notification_service
+    environment:
+      DB_HOST: postgres
+      DB_NAME: wamsfirewatch_notifications
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-wamsfirewatch_dev_password}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-replace-this-secret-in-production}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-service-token}
+      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN:-dev-notification-token}
+      AUTH_SERVICE_URL: http://auth-service:8010
+      GEO_SERVICE_URL: http://geolocation-service:8010
+      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD:-wamsfirewatch_dev_password}@rabbitmq:5672/%2F
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-FireWatch <no-reply@firewatch.local>}
+    command: ["python", "-m", "core.worker"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+      geolocation-service: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+  api-gateway:
+    build: ./api_gateway
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8010
+      REPORT_SERVICE_URL: http://report-service:8010
+      GEO_SERVICE_URL: http://geolocation-service:8010
+      MEDIA_SERVICE_URL: http://media-service:8010
+      NOTIFICATION_SERVICE_URL: http://notification-service:8010
+      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN:-dev-notification-token}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-service-token}
+      MEDIA_PUBLIC_URL: http://localhost:18080
+    # Internal-only: browser traffic must enter through Traefik on port 80.
+    expose: ["8000"]
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"], interval: 10s, timeout: 3s, retries: 15}
+    depends_on:
+      auth-service: {condition: service_healthy}
+      report-service: {condition: service_healthy}
+      geolocation-service: {condition: service_healthy}
+      media-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+  web-ui:
+    build: ./web_ui
+    environment:
+      API_BASE: http://api-gateway:8000/api
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-replace-this-secret-in-production}
+      CSRF_TRUSTED_ORIGINS: http://localhost:18080,http://127.0.0.1:18080
+    # Server-rendered Django Templates; no React, JSX, Vite or Node runtime.
+    ports: ["127.0.0.1:15173:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+    depends_on: {api-gateway: {condition: service_healthy}}
+volumes:
+  wamsfirewatch_pgdata:
+  wamsfirewatch_media_files:
+  wamsfirewatch_rabbitmq_data:
+  wamsfirewatch_consul_data:

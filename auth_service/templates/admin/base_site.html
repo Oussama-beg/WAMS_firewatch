@@ -1,0 +1,40 @@
+<!-- Code map: HTML document shell used by Django Admin. -->
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | FireWatch Control Center{% endblock %}
+{% block branding %}
+<div id="site-name" class="firewatch-brand">
+  <span class="firewatch-brand__mark">FW</span>
+  <span><strong>FireWatch</strong><small>Administration</small></span>
+</div>
+{% endblock %}
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/firewatch_admin.css' %}">
+  <style>
+    html, body, #container, #content { background:#f3f6f4 !important; color:#17251d !important; }
+    #header { background:#123d2d !important; color:#fff !important; min-height:72px; }
+    #header a, #header a:link, #header a:visited, #user-tools, #user-tools a { color:#fff !important; }
+    div.breadcrumbs { background:#e5efe7 !important; color:#20392b !important; }
+    #content h1 { color:#174632 !important; font-size:27px; font-weight:800; }
+    #content label, #content p, #content td, #content th, .help, .helptext { color:#26382d !important; }
+    input, textarea, select, .vTextField, .vLargeTextField {
+      background:#fff !important; color:#17251d !important; border:1px solid #aebfb2 !important;
+      border-radius:6px !important; min-height:36px; padding:7px 10px;
+    }
+    select option { background:#fff !important; color:#17251d !important; }
+    .button, input[type=submit], input[type=button], .submit-row input {
+      background:#176342 !important; color:#fff !important; border:0 !important; border-radius:6px !important;
+      padding:9px 14px !important; font-weight:700;
+    }
+    .module, #changelist, .inline-group, .submit-row { border-radius:9px; }
+    .module h2, .module caption, .inline-group h2 { background:#e1eee4 !important; color:#173f2c !important; }
+    #result_list th { background:#e4eee6 !important; color:#17251d !important; }
+    #result_list td { color:#26382d !important; }
+    #nav-sidebar { background:#123d2d !important; }
+    #nav-sidebar a, #nav-sidebar a:link, #nav-sidebar a:visited { color:#f4f8f5 !important; }
+    #nav-sidebar a:hover, #nav-sidebar a:focus { background:#246447 !important; color:#fff !important; }
+    .selector-chosen h2, .selector-available h2 { background:#e1eee4 !important; color:#173f2c !important; }
+  </style>
+{% endblock %}

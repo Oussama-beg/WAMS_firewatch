@@ -1,0 +1,105 @@
+# PC B (Windows, Docker Desktop): Report + Geolocation + Media + Notification (+ worker)
+name: wamsfirewatch-pc-b
+services:
+  report-service:
+    build: ../../../report_service
+    restart: unless-stopped
+    ports: ["18112:8010"]
+    environment:
+      DB_HOST: ${PCA_IP:?set in .env}
+      DB_PORT: 15432
+      DB_NAME: wamsfirewatch_reports
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD}@${PCA_IP}:5673/%2F
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py shell -c 'from core.ensure_schema import ensure_core_schema; ensure_core_schema()' && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  geolocation-service:
+    build: ../../../geolocation_service
+    restart: unless-stopped
+    ports: ["18113:8010"]
+    environment:
+      DB_HOST: ${PCA_IP}
+      DB_PORT: 15432
+      DB_NAME: wamsfirewatch_geo
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      AUTH_SERVICE_URL: http://${PCA_IP}:18111
+      REPORT_SERVICE_URL: http://report-service:8010
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py shell -c 'from core.ensure_schema import ensure_core_schema; ensure_core_schema()' && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  media-service:
+    build: ../../../media_service
+    restart: unless-stopped
+    ports: ["18114:8010"]
+    environment:
+      DB_HOST: ${PCA_IP}
+      DB_PORT: 15432
+      DB_NAME: wamsfirewatch_media
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      MEDIA_ROOT: /data
+    volumes: ["media_files:/data"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  notification-service:
+    build: ../../../notification_service
+    restart: unless-stopped
+    ports: ["18115:8010"]
+    environment: &notif_env
+      DB_HOST: ${PCA_IP}
+      DB_PORT: 15432
+      DB_NAME: wamsfirewatch_notifications
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN}
+      AUTH_SERVICE_URL: http://${PCA_IP}:18111
+      GEO_SERVICE_URL: http://geolocation-service:8010
+      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD}@${PCA_IP}:5673/%2F
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-FireWatch <no-reply@firewatch.local>}
+    command: ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  notification-worker:
+    build: ../../../notification_service
+    restart: unless-stopped
+    environment: *notif_env
+    command: ["python", "-m", "core.worker"]
+    depends_on:
+      notification-service: {condition: service_healthy}
+      geolocation-service: {condition: service_healthy}
+
+volumes:
+  media_files:

@@ -1,0 +1,14 @@
+{% extends 'core/base.html' %}
+{% block title %}Incident map · FireWatch{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">GEOGRAPHIC OVERVIEW</span><h1>Fire incident map</h1><p>Explore submitted reports, affected areas and your current location.</p></div><button class="btn ghost" id="map-locate">Center on my location</button></div>
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}<div id="map" class="map"></div>{{ reports|json_script:"reports-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+(() => {const reports=JSON.parse(document.getElementById('reports-data').textContent);const savedLat={{ settings.preferred_latitude|default:'null' }};const savedLng={{ settings.preferred_longitude|default:'null' }};const initial=savedLat!==null&&savedLng!==null?[Number(savedLat),Number(savedLng)]:[36.75,3.05];const map=L.map('map',{scrollWheelZoom:true}).setView(initial,savedLat!==null?12:8);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, OpenStreetMap contributors'}).addTo(map);const points=[];
+reports.forEach(r=>{if(r.latitude!=null&&r.longitude!=null){const p=[Number(r.latitude),Number(r.longitude)];if(Number.isFinite(p[0])&&Number.isFinite(p[1])){points.push(p);L.marker(p).addTo(map).bindPopup(`<b>${String(r.title||'Fire report').replace(/[<>]/g,'')}</b><br>${String(r.status||'reported').replace(/[<>]/g,'')}<br><a href="/reports/${r.id}/">Open report</a>`)}}if(r.report_area&&Array.isArray(r.report_area.coordinates)&&r.report_area.coordinates.length>=3){const coords=r.report_area.coordinates.map(p=>[Number(p[1]),Number(p[0])]);L.polygon(coords,{color:'#d65b2e',fillOpacity:.16}).addTo(map).bindPopup(`<b>${String(r.title||'Fire area').replace(/[<>]/g,'')}</b><br>Affected area<br><a href="/reports/${r.id}/">Open report</a>`);points.push(...coords)}});
+if(points.length===1)map.setView(points[0],13);else if(points.length>1)map.fitBounds(points,{padding:[30,30],maxZoom:13});
+document.getElementById('map-locate').addEventListener('click',()=>{if(!navigator.geolocation){alert('Geolocation is not supported by this browser.');return}navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],15),()=>alert('Location permission denied or unavailable.'),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})});window.addEventListener('load',()=>setTimeout(()=>map.invalidateSize(),180));window.addEventListener('resize',()=>map.invalidateSize());})();
+</script>
+{% endblock %}

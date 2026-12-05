@@ -1,0 +1,23 @@
+{
+  "services": [
+    {
+      "id": "wamsfirewatch-web-ui",
+      "name": "wamsfirewatch-web-ui",
+      "address": "web-ui",
+      "port": 8000,
+      "tags": [
+        "wamsfirewatch",
+        "traefik.enable=true",
+        "traefik.http.routers.wamsfirewatch-web-ui.rule=PathPrefix(`/`)",
+        "traefik.http.routers.wamsfirewatch-web-ui.entrypoints=web",
+        "traefik.http.routers.wamsfirewatch-web-ui.priority=1",
+        "traefik.http.services.wamsfirewatch-web-ui.loadbalancer.server.port=8000"
+      ],
+      "check": {
+        "http": "http://web-ui:8000/",
+        "interval": "15s",
+        "timeout": "5s"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+services:
+  auth-service:
+    build:
+      context: ../../../../auth_service
+    restart: unless-stopped
+    ports: ["18111:8010"]
+    environment:
+      DB_HOST: ${POSTGRES_HOST}
+      DB_PORT: 15432
+      DB_NAME: wamsfirewatch_auth
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py migrate --noinput && python manage.py shell -c 'from core.ensure_schema import ensure_core_schema; ensure_core_schema()' && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  consul-agent:
+    image: hashicorp/consul:1.20
+    restart: unless-stopped
+    network_mode: host
+    command: ["agent", "-config-file=/consul/config/client.hcl", "-config-file=/consul/config/service.hcl"]
+    volumes:
+      - ./consul-client.hcl:/consul/config/client.hcl:ro
+      - ./consul-service.hcl:/consul/config/service.hcl:ro
+      - consul_data:/consul/data
+
+volumes:
+  consul_data:

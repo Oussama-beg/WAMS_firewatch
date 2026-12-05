@@ -1,0 +1,122 @@
+{
+  "services": [
+    {
+      "id": "wamsfirewatch-auth-service",
+      "name": "wamsfirewatch-auth-service",
+      "address": "auth-service",
+      "port": 8010,
+      "tags": [
+        "wamsfirewatch",
+        "django",
+        "internal"
+      ],
+      "check": {
+        "http": "http://auth-service:8010/health",
+        "interval": "10s",
+        "timeout": "3s"
+      }
+    },
+    {
+      "id": "wamsfirewatch-report-service",
+      "name": "wamsfirewatch-report-service",
+      "address": "report-service",
+      "port": 8010,
+      "tags": [
+        "wamsfirewatch",
+        "django",
+        "internal"
+      ],
+      "check": {
+        "http": "http://report-service:8010/health",
+        "interval": "10s",
+        "timeout": "3s"
+      }
+    },
+    {
+      "id": "wamsfirewatch-geolocation-service",
+      "name": "wamsfirewatch-geolocation-service",
+      "address": "geolocation-service",
+      "port": 8010,
+      "tags": [
+        "wamsfirewatch",
+        "django",
+        "internal"
+      ],
+      "check": {
+        "http": "http://geolocation-service:8010/health",
+        "interval": "10s",
+        "timeout": "3s"
+      }
+    },
+    {
+      "id": "wamsfirewatch-media-service",
+      "name": "wamsfirewatch-media-service",
+      "address": "media-service",
+      "port": 8010,
+      "tags": [
+        "wamsfirewatch",
+        "django",
+        "internal"
+      ],
+      "check": {
+        "http": "http://media-service:8010/health",
+        "interval": "10s",
+        "timeout": "3s"
+      }
+    },
+    {
+      "id": "wamsfirewatch-notification-service",
+      "name": "wamsfirewatch-notification-service",
+      "address": "notification-service",
+      "port": 8010,
+      "tags": [
+        "wamsfirewatch",
+        "django",
+        "internal"
+      ],
+      "check": {
+        "http": "http://notification-service:8010/health",
+        "interval": "10s",
+        "timeout": "3s"
+      }
+    },
+    {
+      "id": "wamsfirewatch-api-gateway",
+      "name": "wamsfirewatch-api-gateway",
+      "address": "api-gateway",
+      "port": 8000,
+      "tags": [
+        "wamsfirewatch",
+        "traefik.enable=true",
+        "traefik.http.routers.wamsfirewatch-api.rule=PathPrefix(`/api`) || PathPrefix(`/media-files`) || Path(`/health`)",
+        "traefik.http.routers.wamsfirewatch-api.entrypoints=web",
+        "traefik.http.routers.wamsfirewatch-api.priority=100",
+        "traefik.http.services.wamsfirewatch-api.loadbalancer.server.port=8000"
+      ],
+      "check": {
+        "http": "http://api-gateway:8000/health",
+        "interval": "10s",
+        "timeout": "3s"
+      }
+    },
+    {
+      "id": "wamsfirewatch-web-ui",
+      "name": "wamsfirewatch-web-ui",
+      "address": "web-ui",
+      "port": 8000,
+      "tags": [
+        "wamsfirewatch",
+        "traefik.enable=true",
+        "traefik.http.routers.wamsfirewatch-web-ui.rule=PathPrefix(`/`)",
+        "traefik.http.routers.wamsfirewatch-web-ui.entrypoints=web",
+        "traefik.http.routers.wamsfirewatch-web-ui.priority=1",
+        "traefik.http.services.wamsfirewatch-web-ui.loadbalancer.server.port=8000"
+      ],
+      "check": {
+        "http": "http://web-ui:8000/",
+        "interval": "15s",
+        "timeout": "5s"
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+services:
+  api-gateway:
+    build:
+      context: ../../../../api_gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports: ["18000:8000"]
+    environment:
+      AUTH_SERVICE_URL: http://${AUTH_NODE_IP}:18111
+      REPORT_SERVICE_URL: http://${REPORT_NODE_IP}:18112
+      GEO_SERVICE_URL: http://${GEO_NODE_IP}:18113
+      MEDIA_SERVICE_URL: http://${MEDIA_NODE_IP}:18114
+      NOTIFICATION_SERVICE_URL: http://${NOTIFICATION_NODE_IP}:18115
+      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      MEDIA_PUBLIC_URL: ${PUBLIC_BASE_URL}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  consul-agent:
+    image: hashicorp/consul:1.20
+    restart: unless-stopped
+    network_mode: host
+    command: ["agent", "-config-file=/consul/config/client.hcl", "-config-file=/consul/config/service.hcl"]
+    volumes:
+      - ./consul-client.hcl:/consul/config/client.hcl:ro
+      - ./consul-service.hcl:/consul/config/service.hcl:ro
+      - consul_data:/consul/data
+
+volumes:
+  consul_data:

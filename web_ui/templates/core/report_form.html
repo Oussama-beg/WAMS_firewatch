@@ -1,0 +1,41 @@
+{% extends 'core/base.html' %}
+{% block title %}Report an incident · FireWatch{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="form-wrap"><div class="page-heading"><div><span class="eyebrow">COMMUNITY INCIDENT REPORT</span><h1>{% if report %}Edit report{% else %}Report a fire{% endif %}</h1><p>Provide accurate details. Your report can be published before official verification.</p></div></div>
+{% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+<form class="panel form-panel" method="post" enctype="multipart/form-data">{% csrf_token %}
+<div class="form-grid">
+<label class="wide">Report title<input name="title" required maxlength="200" value="{{ form.title|default:'' }}"></label>
+<label>Category<select name="category"><option value="wildfire">Wildfire</option><option value="forest_fire">Forest fire</option><option value="building_fire">Building fire</option><option value="grass_fire">Grass / vegetation fire</option><option value="other">Other</option></select></label>
+<label>Location description<input name="location_text" placeholder="Town, district or nearby landmark" value="{{ form.location_text|default:'' }}"></label>
+<label class="wide">Description<textarea name="description" rows="5" placeholder="Describe what you observed…">{{ form.description|default:'' }}</textarea></label>
+<label>Latitude<input id="report-latitude" name="latitude" type="number" step="any" value="{{ form.latitude|default:'' }}"></label>
+<label>Longitude<input id="report-longitude" name="longitude" type="number" step="any" value="{{ form.longitude|default:'' }}"></label>
+</div>
+<section class="gps-panel"><div class="gps-heading"><div><h3>Pinpoint the incident</h3><p class="muted">Use GPS or click the map to place the incident marker. You can also enter coordinates manually.</p></div><button type="button" class="btn ghost" id="report-use-gps">Use my GPS location</button></div><div id="report-picker-map" class="gps-map"></div><p class="muted" id="report-gps-status" aria-live="polite">No location selected yet.</p></section>
+<section class="gps-panel"><h3>Affected fire area (optional)</h3><p class="muted">Click at least three points on the map to outline the affected area. These points are separate from the incident marker.</p><div class="gps-actions"><button type="button" class="btn ghost" id="area-start">Draw affected area</button><button type="button" class="btn ghost" id="area-undo" disabled>Undo last point</button><button type="button" class="btn ghost" id="area-clear">Clear area</button></div><p class="muted" id="area-status">No affected-area boundary selected.</p><input type="hidden" name="report_area" id="report-area-json" value="{{ report_area_json|default:'' }}"></section>
+<label class="wide">Photos or videos<input type="file" name="media_files" multiple accept="image/*,video/*"><small>Optional supporting evidence.</small></label>
+<button class="btn primary">{% if report %}Save changes{% else %}Publish report{% endif %}</button>
+</form></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+ const latInput=document.getElementById('report-latitude'), lngInput=document.getElementById('report-longitude');
+ const status=document.getElementById('report-gps-status'), areaStatus=document.getElementById('area-status');
+ const map=L.map('report-picker-map').setView([36.75,3.05],8);
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, OpenStreetMap contributors'}).addTo(map);
+ let marker=null, drawing=false, areaPoints=[], polygon=null, areaMarkers=[];
+ function setLocation(lat,lng,zoom=true){latInput.value=Number(lat).toFixed(6);lngInput.value=Number(lng).toFixed(6);if(marker)marker.setLatLng([lat,lng]);else marker=L.marker([lat,lng],{draggable:true}).addTo(map);marker.on('dragend',()=>{const p=marker.getLatLng();latInput.value=p.lat.toFixed(6);lngInput.value=p.lng.toFixed(6);status.textContent='Incident location updated by moving the marker.'});if(zoom)map.setView([lat,lng],14);status.textContent=`Incident location: ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;}
+ if(latInput.value && lngInput.value)setLocation(Number(latInput.value),Number(lngInput.value),false);
+ latInput.addEventListener('change',()=>{if(latInput.value&&lngInput.value)setLocation(Number(latInput.value),Number(lngInput.value))});lngInput.addEventListener('change',()=>{if(latInput.value&&lngInput.value)setLocation(Number(latInput.value),Number(lngInput.value))});
+ map.on('click',e=>{if(drawing){areaPoints.push([e.latlng.lng,e.latlng.lat]);renderArea();}else setLocation(e.latlng.lat,e.latlng.lng,false)});
+ document.getElementById('report-use-gps').addEventListener('click',()=>{if(!navigator.geolocation){status.textContent='This browser does not support geolocation.';return;}status.textContent='Requesting your location permission…';navigator.geolocation.getCurrentPosition(p=>setLocation(p.coords.latitude,p.coords.longitude),e=>{status.textContent=e.code===1?'Location permission denied. You can click the map or enter coordinates.':'Unable to get GPS location. Check device location settings.'},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});});
+ function renderArea(){areaMarkers.forEach(m=>map.removeLayer(m));areaMarkers=areaPoints.map((p,i)=>L.circleMarker([p[1],p[0]],{radius:6,color:'#d65b2e'}).addTo(map).bindTooltip(`Boundary point ${i+1}`));if(polygon)map.removeLayer(polygon);if(areaPoints.length>=3)polygon=L.polygon(areaPoints.map(p=>[p[1],p[0]]),{color:'#d65b2e',fillOpacity:.15}).addTo(map);document.getElementById('report-area-json').value=areaPoints.length>=3?JSON.stringify({name:'Reported fire area',coordinates:areaPoints}):'';areaStatus.textContent=areaPoints.length?`${areaPoints.length} boundary point(s) selected${areaPoints.length>=3?' — boundary saved.':' — add at least '+(3-areaPoints.length)+' more.'}`:'No affected-area boundary selected.';document.getElementById('area-undo').disabled=!areaPoints.length;}
+ document.getElementById('area-start').addEventListener('click',()=>{drawing=!drawing;document.getElementById('area-start').textContent=drawing?'Finish drawing':'Draw affected area';areaStatus.textContent=drawing?'Click the map to add boundary points.':'Drawing paused.';});
+ document.getElementById('area-undo').addEventListener('click',()=>{areaPoints.pop();renderArea()});document.getElementById('area-clear').addEventListener('click',()=>{areaPoints=[];drawing=false;document.getElementById('area-start').textContent='Draw affected area';renderArea()});
+ const raw=document.getElementById('report-area-json').value;if(raw){try{const a=JSON.parse(raw);areaPoints=(a.coordinates||[]).map(p=>[Number(p[0]),Number(p[1])]);renderArea()}catch(e){}}
+ setTimeout(()=>map.invalidateSize(),200);
+})();
+</script>
+{% endblock %}

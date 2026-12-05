@@ -1,0 +1,89 @@
+name: wamsfirewatch-multiserver
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wamsfirewatch
+      POSTGRES_USER: wamsfirewatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports: ["15432:5432"]
+    volumes:
+      - wamsfirewatch_pgdata:/var/lib/postgresql/data
+      - ../../docker/init-databases.sql:/docker-entrypoint-initdb.d/01-service-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wamsfirewatch -d wamsfirewatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: wamsfirewatch
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports: ["5673:5672", "15673:15672"]
+    volumes: ["wamsfirewatch_rabbitmq_data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  consul:
+    image: hashicorp/consul:1.20
+    restart: unless-stopped
+    command: ["agent", "-server", "-bootstrap-expect=1", "-datacenter=wamsfirewatch-dc1", "-ui", "-client=0.0.0.0", "-bind=0.0.0.0", "-advertise=${CONTROL_PLANE_IP:?Set CONTROL_PLANE_IP in .env}", "-config-dir=/consul/config"]
+    ports:
+      - "8300:8300"
+      - "8301:8301"
+      - "8301:8301/udp"
+      - "18500:8500"
+      - "8600:8600/udp"
+    volumes:
+      - ./consul/control-plane-services.json:/consul/config/services.json:ro
+      - wamsfirewatch_consul_data:/consul/data
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  traefik:
+    image: traefik:v3.3
+    restart: unless-stopped
+    command:
+      - "--providers.consulcatalog=true"
+      - "--providers.consulcatalog.endpoint.address=consul:8500"
+      - "--providers.consulcatalog.exposedbydefault=false"
+      - "--providers.consulcatalog.refreshinterval=10s"
+      - "--entrypoints.web.address=:80"
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+      - "--log.level=INFO"
+    ports: ["18080:80", "18081:8080"]
+    depends_on:
+      consul: {condition: service_healthy}
+
+  web-ui:
+    build:
+      context: ../../web_ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      API_BASE: http://${CONTROL_PLANE_IP}:18080/api
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+      CSRF_TRUSTED_ORIGINS: http://${CONTROL_PLANE_IP}:18080
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  wamsfirewatch_pgdata:
+  wamsfirewatch_rabbitmq_data:
+  wamsfirewatch_consul_data:
