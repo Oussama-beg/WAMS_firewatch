@@ -20,6 +20,8 @@ Validated on 2026-12-05. Two Debian 13 virtual servers (VirtualBox) on a host-on
 | Asynchronous flow | Create a report next to a user with nearby alerts enabled | 1 event published and 1 acknowledged; notification stored for the nearby user and shown in the UI |
 | Authentication | Call `/api/notifications/` without a token | HTTP 401 "Sign in is required" |
 | Roles | Call `/api/admin/users/` with a regular user's token | HTTP 403 "Authority access required" |
+| CRUD | Create, read, update and delete a report | All four operations work |
+| Media upload | Upload an image for a report | The upload works |
 
 ## Commands used
 
