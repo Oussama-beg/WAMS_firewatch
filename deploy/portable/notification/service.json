@@ -1,0 +1,23 @@
+{
+  "ID": "wams-notification-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-notification",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-notification-svc.rule=PathPrefix(`/svc/notification`)",
+    "traefik.http.routers.wams-notification-svc.entrypoints=internal",
+    "traefik.http.routers.wams-notification-svc.service=wams-notification",
+    "traefik.http.routers.wams-notification-svc.middlewares=wams-notification-strip,wams-internal@file",
+    "traefik.http.middlewares.wams-notification-strip.stripprefix.prefixes=/svc/notification",
+    "traefik.http.services.wams-notification.loadbalancer.healthcheck.path=/health",
+    "traefik.http.services.wams-notification.loadbalancer.healthcheck.interval=5s"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/health",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

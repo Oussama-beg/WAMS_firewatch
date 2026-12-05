@@ -1,0 +1,32 @@
+# Consul server (service registry). Run on any one VM: ../wams.sh consul up
+name: wams-consul
+
+services:
+  consul:
+    image: hashicorp/consul:1.20
+    restart: unless-stopped
+    command:
+      - agent
+      - -server
+      - -bootstrap-expect=1
+      - -datacenter=wamsfirewatch-dc1
+      - -ui
+      - -client=0.0.0.0
+      - -bind=0.0.0.0
+      - -advertise=${NODE_IP:?set NODE_IP in .env (this VM's address)}
+    ports:
+      - "8300:8300"
+      - "8301:8301"
+      - "8301:8301/udp"
+      - "${CONSUL_PORT:-18500}:8500"
+      - "8600:8600/udp"
+    volumes:
+      - consul_data:/consul/data
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  consul_data:

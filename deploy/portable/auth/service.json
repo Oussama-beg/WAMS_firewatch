@@ -1,0 +1,23 @@
+{
+  "ID": "wams-auth-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-auth",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-auth-svc.rule=PathPrefix(`/svc/auth`)",
+    "traefik.http.routers.wams-auth-svc.entrypoints=internal",
+    "traefik.http.routers.wams-auth-svc.service=wams-auth",
+    "traefik.http.routers.wams-auth-svc.middlewares=wams-auth-strip,wams-internal@file",
+    "traefik.http.middlewares.wams-auth-strip.stripprefix.prefixes=/svc/auth",
+    "traefik.http.services.wams-auth.loadbalancer.healthcheck.path=/health",
+    "traefik.http.services.wams-auth.loadbalancer.healthcheck.interval=5s"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/health",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

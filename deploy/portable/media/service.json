@@ -1,0 +1,23 @@
+{
+  "ID": "wams-media-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-media",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-media-svc.rule=PathPrefix(`/svc/media`)",
+    "traefik.http.routers.wams-media-svc.entrypoints=internal",
+    "traefik.http.routers.wams-media-svc.service=wams-media",
+    "traefik.http.routers.wams-media-svc.middlewares=wams-media-strip,wams-internal@file",
+    "traefik.http.middlewares.wams-media-strip.stripprefix.prefixes=/svc/media",
+    "traefik.http.services.wams-media.loadbalancer.healthcheck.path=/health",
+    "traefik.http.services.wams-media.loadbalancer.healthcheck.interval=5s"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/health",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "ID": "wams-web-ui-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-web-ui",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-ui.rule=PathPrefix(`/`)",
+    "traefik.http.routers.wams-ui.entrypoints=web",
+    "traefik.http.routers.wams-ui.priority=1",
+    "traefik.http.routers.wams-ui.service=wams-web-ui",
+    "traefik.http.services.wams-web-ui.loadbalancer.healthcheck.path=/",
+    "traefik.http.services.wams-web-ui.loadbalancer.healthcheck.interval=5s"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

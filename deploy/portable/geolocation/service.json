@@ -1,0 +1,23 @@
+{
+  "ID": "wams-geolocation-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-geolocation",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-geolocation-svc.rule=PathPrefix(`/svc/geolocation`)",
+    "traefik.http.routers.wams-geolocation-svc.entrypoints=internal",
+    "traefik.http.routers.wams-geolocation-svc.service=wams-geolocation",
+    "traefik.http.routers.wams-geolocation-svc.middlewares=wams-geolocation-strip,wams-internal@file",
+    "traefik.http.middlewares.wams-geolocation-strip.stripprefix.prefixes=/svc/geolocation",
+    "traefik.http.services.wams-geolocation.loadbalancer.healthcheck.path=/health",
+    "traefik.http.services.wams-geolocation.loadbalancer.healthcheck.interval=5s"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/health",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

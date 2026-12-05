@@ -1,0 +1,7 @@
+# Shared middleware: only private networks may use the internal /svc/* routes.
+# __INTERNAL_CIDRS__ is replaced from INTERNAL_CIDRS at container start.
+http:
+  middlewares:
+    wams-internal:
+      ipAllowList:
+        sourceRange: [__INTERNAL_CIDRS__]

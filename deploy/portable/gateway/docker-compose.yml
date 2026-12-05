@@ -1,0 +1,40 @@
+# API gateway: deployable on any VM. Run with: ../wams.sh gateway up
+name: wams-gateway
+
+services:
+  api-gateway:
+    build:
+      context: ../../../api_gateway
+    restart: unless-stopped
+    ports: ["${HOST_PORT:-18000}:8000"]
+    environment:
+      AUTH_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/auth
+      REPORT_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/report
+      GEO_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/geolocation
+      MEDIA_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/media
+      NOTIFICATION_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/notification
+      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN:?set NOTIFICATION_SERVICE_TOKEN in .env}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
+      MEDIA_PUBLIC_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  # Registers this service in Consul (and deregisters it on stop). Nothing else in the
+  # stack knows where Consul's clients are: only CONSUL_IP and NODE_IP are needed.
+  consul-register:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/registrar/register.sh"]
+    stop_grace_period: 10s
+    environment:
+      CONSUL_HTTP_ADDR: http://${CONSUL_IP:?set CONSUL_IP in .env}:${CONSUL_PORT:-18500}
+      NODE_IP: ${NODE_IP:?set NODE_IP in .env (this VM's address)}
+      HOST_PORT: ${HOST_PORT:-18000}
+    volumes:
+      - ../registrar/register.sh:/registrar/register.sh:ro
+      - ./service.json:/service/service.json:ro
+    depends_on:
+      api-gateway: {condition: service_healthy}

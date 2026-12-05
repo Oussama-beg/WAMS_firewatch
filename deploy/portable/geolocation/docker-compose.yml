@@ -1,0 +1,42 @@
+# geolocation service: deployable on any VM. Run with: ../wams.sh geolocation up
+name: wams-geolocation
+
+services:
+  geolocation-service:
+    build:
+      context: ../../../geolocation_service
+    restart: unless-stopped
+    ports: ["${HOST_PORT:-18113}:8010"]
+    environment:
+      DB_HOST: ${POSTGRES_HOST:?set POSTGRES_HOST in .env}
+      DB_PORT: ${POSTGRES_PORT:-15432}
+      DB_NAME: wamsfirewatch_geo
+      DB_USER: wamsfirewatch
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?set INTERNAL_SERVICE_TOKEN in .env}
+      AUTH_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/auth
+      REPORT_SERVICE_URL: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_INTERNAL_PORT:-18082}/svc/report
+    command: ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8010 --workers 2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  # Registers this service in Consul (and deregisters it on stop). Nothing else in the
+  # stack knows where Consul's clients are: only CONSUL_IP and NODE_IP are needed.
+  consul-register:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/registrar/register.sh"]
+    stop_grace_period: 10s
+    environment:
+      CONSUL_HTTP_ADDR: http://${CONSUL_IP:?set CONSUL_IP in .env}:${CONSUL_PORT:-18500}
+      NODE_IP: ${NODE_IP:?set NODE_IP in .env (this VM's address)}
+      HOST_PORT: ${HOST_PORT:-18113}
+    volumes:
+      - ../registrar/register.sh:/registrar/register.sh:ro
+      - ./service.json:/service/service.json:ro
+    depends_on:
+      geolocation-service: {condition: service_healthy}

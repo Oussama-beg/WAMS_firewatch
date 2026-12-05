@@ -1,0 +1,27 @@
+{
+  "ID": "wams-api-gateway-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-api-gateway",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-api-gateway-svc.rule=PathPrefix(`/svc/gateway`)",
+    "traefik.http.routers.wams-api-gateway-svc.entrypoints=internal",
+    "traefik.http.routers.wams-api-gateway-svc.service=wams-api-gateway",
+    "traefik.http.routers.wams-api-gateway-svc.middlewares=wams-api-gateway-strip,wams-internal@file",
+    "traefik.http.middlewares.wams-api-gateway-strip.stripprefix.prefixes=/svc/gateway",
+    "traefik.http.services.wams-api-gateway.loadbalancer.healthcheck.path=/health",
+    "traefik.http.services.wams-api-gateway.loadbalancer.healthcheck.interval=5s",
+    "traefik.http.routers.wams-api.rule=PathPrefix(`/api`) || PathPrefix(`/media-files`) || Path(`/health`)",
+    "traefik.http.routers.wams-api.entrypoints=web",
+    "traefik.http.routers.wams-api.priority=100",
+    "traefik.http.routers.wams-api.service=wams-api-gateway"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/health",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

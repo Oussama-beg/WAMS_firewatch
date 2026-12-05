@@ -1,0 +1,23 @@
+{
+  "ID": "wams-report-__NODE_IP__-__HOST_PORT__",
+  "Name": "wams-report",
+  "Address": "__NODE_IP__",
+  "Port": __HOST_PORT__,
+  "Tags": [
+    "wamsfirewatch",
+    "traefik.enable=true",
+    "traefik.http.routers.wams-report-svc.rule=PathPrefix(`/svc/report`)",
+    "traefik.http.routers.wams-report-svc.entrypoints=internal",
+    "traefik.http.routers.wams-report-svc.service=wams-report",
+    "traefik.http.routers.wams-report-svc.middlewares=wams-report-strip,wams-internal@file",
+    "traefik.http.middlewares.wams-report-strip.stripprefix.prefixes=/svc/report",
+    "traefik.http.services.wams-report.loadbalancer.healthcheck.path=/health",
+    "traefik.http.services.wams-report.loadbalancer.healthcheck.interval=5s"
+  ],
+  "Check": {
+    "HTTP": "http://__NODE_IP__:__HOST_PORT__/health",
+    "Interval": "10s",
+    "Timeout": "3s",
+    "DeregisterCriticalServiceAfter": "2m"
+  }
+}

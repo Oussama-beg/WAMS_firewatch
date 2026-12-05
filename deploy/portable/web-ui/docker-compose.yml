@@ -1,0 +1,36 @@
+# Web UI: deployable on any VM. Run with: ../wams.sh web-ui up
+name: wams-web-ui
+
+services:
+  web-ui:
+    build:
+      context: ../../../web_ui
+    restart: unless-stopped
+    ports: ["${HOST_PORT:-18001}:8000"]
+    environment:
+      # The UI calls the API through Traefik's public entrypoint.
+      API_BASE: http://${TRAEFIK_IP:?set TRAEFIK_IP in .env}:${TRAEFIK_PUBLIC_PORT:-18080}/api
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+      CSRF_TRUSTED_ORIGINS: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  # Registers this service in Consul (and deregisters it on stop). Nothing else in the
+  # stack knows where Consul's clients are: only CONSUL_IP and NODE_IP are needed.
+  consul-register:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/registrar/register.sh"]
+    stop_grace_period: 10s
+    environment:
+      CONSUL_HTTP_ADDR: http://${CONSUL_IP:?set CONSUL_IP in .env}:${CONSUL_PORT:-18500}
+      NODE_IP: ${NODE_IP:?set NODE_IP in .env (this VM's address)}
+      HOST_PORT: ${HOST_PORT:-18001}
+    volumes:
+      - ../registrar/register.sh:/registrar/register.sh:ro
+      - ./service.json:/service/service.json:ro
+    depends_on:
+      web-ui: {condition: service_healthy}
