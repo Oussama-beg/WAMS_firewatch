@@ -1,4 +1,5 @@
 # WAMS FireWatch — two-host Docker deployment
+> Alternative layout. The deployment validated for this project is `deploy/portable`.
 
 This deployment package is designed for one or more Docker hosts. Each application service
 has its own Compose project and can be placed on either VM. The example addresses are:

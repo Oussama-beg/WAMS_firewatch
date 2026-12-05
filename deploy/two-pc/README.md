@@ -1,4 +1,5 @@
 # Two-PC deployment (Fedora + Windows)
+> Alternative layout. The deployment validated for this project is `deploy/portable`.
 
 PC A (Fedora): PostgreSQL, RabbitMQ, Consul server, Traefik, Django UI, Auth Service, API Gateway.
 PC B (Windows, Docker Desktop): Report, Geolocation, Media, Notification Service + worker.

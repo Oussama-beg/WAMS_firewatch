@@ -5,26 +5,77 @@ FireWatch is a community wildfire-reporting platform built as independently depl
 ## Architecture
 
 - `web_ui/` — Django Template UI (server-rendered HTML)
-- `api_gateway/` — public API entry point; validates callers and coordinates services
+- `api_gateway/` — public API entry point; validates callers and coordinates the services
 - `auth_service/` — accounts, API tokens, roles, suspension, audit log and Django Admin
 - `report_service/` — reports, comments, votes; publishes `report.created` events
 - `geolocation_service/` — saved locations, distance computation and nearby-user matching
 - `media_service/` — upload and serving of report media
-- `notification_service/` — notification API and background worker
-- PostgreSQL — separate databases for service domains
-- RabbitMQ — durable event exchange and queue
+- `notification_service/` — notification API and the RabbitMQ worker (`core/worker.py`)
+- PostgreSQL — one database per domain service
+- RabbitMQ — durable `firewatch.events` exchange and `notifications.report-created` queue
 - Consul — service registry and health checks
-- Traefik — reverse proxy and load balancer using the Consul catalog
+- Traefik — reverse proxy and load balancer fed by the Consul catalog
 
 Asynchronous flow: **Report Service → `report.created` → RabbitMQ → Notification Worker → Geolocation Service → Notification Service**.
 
-## Deployment model (the only supported deployment protocol)
+## Deployment: any service on any server (`deploy/portable`)
 
-Every application service is deployed independently. Each service has its own Compose project and deployment files under `deploy/multi-server/nodes/`. You can place any service on any Docker host, and run multiple instances of a service on different hosts. There is no fixed VM-A/VM-B service grouping and no all-in-one application Compose deployment.
+This is the deployment that was validated on two virtual servers. Every component is its own Docker Compose stack, started with `deploy/portable/wams.sh`. A stack needs only the shared `.env` and the address of the server it runs on, so any stack can be placed on any server and moved later.
 
-Shared infrastructure is deployed separately from application services: the control-plane Compose file starts PostgreSQL, RabbitMQ, the Consul server and Traefik. Each additional Docker host runs one Consul client agent. These are infrastructure components, not application-service deployment bundles.
+- **Registration:** each service stack contains a `consul-register` container that registers the service in Consul (address, port, HTTP health check, Traefik tags) and removes it when the stack stops.
+- **Routing:** Traefik builds its routes from the Consul catalog.
+  - Public entrypoint (`:18080`): `/` goes to the web UI; `/api`, `/media-files` and `/health` go to the API Gateway.
+  - Internal entrypoint (`:18082`): `/svc/auth`, `/svc/report`, `/svc/geolocation`, `/svc/media`, `/svc/notification` and `/svc/gateway`. The gateway, geolocation and notification services call each other through these routes, so every service-to-service call is discovered through Consul and load balanced by Traefik. The routes are limited to private networks and each service still checks its internal token.
+- **Load balancing and failover:** several instances registered under the same name are balanced by Traefik; unhealthy instances are dropped by the Consul and Traefik health checks.
 
-Start with [`deploy/multi-server/README.md`](deploy/multi-server/README.md). For each service you want on a host, configure that service's own `.env` and run its own `deploy.sh`. Use its `stop.sh` to stop only that service instance and remove its Consul registration.
+Reference layout on two servers:
+
+| VM-A (192.168.56.11) | VM-B (192.168.56.12) |
+|---|---|
+| consul, traefik, postgres, rabbitmq | report (instance 1) |
+| auth, gateway, web-ui | geolocation, media, notification |
+| report (instance 2) | |
+
+Quick start, on each server:
+
+```bash
+cd deploy/portable
+cp .env.example .env        # NODE_IP = this server; shared addresses and secrets identical on every server
+```
+
+Server A (infrastructure first):
+
+```bash
+./wams.sh consul up && ./wams.sh postgres up && ./wams.sh rabbitmq up && ./wams.sh traefik up
+./wams.sh auth up && ./wams.sh gateway up && ./wams.sh web-ui up
+```
+
+Server B (the first report instance runs the database migrations, so start it first):
+
+```bash
+./wams.sh report up && ./wams.sh geolocation up && ./wams.sh media up && ./wams.sh notification up
+```
+
+Then, on server A: `./wams.sh report up 2` starts a second report instance. Stop one instance with `./wams.sh report down 2`. Full instructions and checks: [`deploy/portable/README.md`](deploy/portable/README.md).
+
+| What | URL |
+|---|---|
+| Website and API (through Traefik) | `http://<TRAEFIK_IP>:18080/` |
+| Consul UI | `http://<CONSUL_IP>:18500/ui/` |
+| Traefik dashboard | `http://<TRAEFIK_IP>:18081/dashboard/` |
+| RabbitMQ management | `http://<RABBITMQ_IP>:15673/` |
+
+Other layouts are kept for reference: `deploy/multi-server` (control plane plus one Consul agent per host) and `deploy/two-pc` (two fixed groups of services). They are not covered by the validation results in `docs/DEPLOYMENT_EVIDENCE.md`.
+
+## Run on one machine (development)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose exec auth-service python manage.py createsuperuser
+```
+
+Website `http://localhost:18080/`, Consul `http://localhost:18500/ui/`, Traefik dashboard `http://localhost:18081/dashboard/`, RabbitMQ `http://localhost:15673/`.
 
 ## Roles
 
@@ -32,24 +83,23 @@ Start with [`deploy/multi-server/README.md`](deploy/multi-server/README.md). For
 
 ## Automated tests
 
-Each service has its own Django test suite in `core/tests.py`. Run tests inside the corresponding service container, for example:
+Each service has its own Django test suite in `core/tests.py`. Run it inside the service container; the Compose project is named `wams-<stack>` (`wams-report-2` for a second instance):
 
 ```bash
-docker compose --project-name YOUR_AUTH_INSTANCE --env-file deploy/multi-server/nodes/auth/.env \
-  -f deploy/multi-server/nodes/auth/docker-compose.yml exec auth-service python manage.py test core
+cd deploy/portable
+docker compose -p wams-auth --env-file .env -f auth/docker-compose.yml exec auth-service python manage.py test core
 ```
 
 ## Security notes
 
 - Authentication uses DRF API tokens, not JWT.
-- Internal service calls require the `X-Internal-Token` header.
+- Internal service calls require the `X-Internal-Token` header; the internal Traefik routes only add network restriction and are not an authentication mechanism.
 - Secrets come from environment variables. Never commit `.env` files.
-- Restrict PostgreSQL, RabbitMQ, Consul, Traefik dashboard and service ports to trusted hosts.
-- The internal Traefik routes are not an authentication mechanism; retain internal-token validation.
+- Restrict PostgreSQL, RabbitMQ, Consul, the Traefik dashboard and service ports to trusted hosts.
 
 ## Documentation
 
 - `docs/DEMO_CHECKLIST.md` — demo sequence
 - `docs/TEACHER_DEMO_INDEX.md` — where to find each requirement
 - `docs/WAMS_REQUIREMENTS_TRACEABILITY.md` — requirements mapping
-- `docs/DEPLOYMENT_EVIDENCE.md` — current deployment validation status
+- `docs/DEPLOYMENT_EVIDENCE.md` — deployment record and verified results
