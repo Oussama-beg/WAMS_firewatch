@@ -1,37 +1,24 @@
-# Deployment Evidence — WAMS 2026
+# Deployment Validation Status — WAMS 2026
 
-Validated on 2026-12-05. Two Debian 13 virtual servers (VirtualBox) on a host-only network 192.168.56.0/24, deployed with `deploy/two-pc`.
+## Supported deployment protocol
 
-## Servers
+The project now has one supported application deployment protocol: independent per-service Compose projects under `deploy/multi-server/nodes/`. A service instance can be deployed or stopped without deploying or stopping the other application services. Any combination of services can be placed on any Docker host. Multiple instances can be registered under the same Consul service name for Traefik load balancing.
 
-| Server | Address | Containers | Workload | Health URLs |
-|---|---|---|---|---|
-| vm-a | 192.168.56.11 | 7 | PostgreSQL, RabbitMQ, Consul server, Traefik, web-ui, Auth Service, API Gateway | `:18000/health`, `:18111/health` |
-| vm-b | 192.168.56.12 | 5 | Report, Geolocation, Media, Notification Service, Notification Worker | `:18112/health` to `:18115/health` |
+Shared infrastructure is separate: `deploy/multi-server/control-plane.compose.yml` provides PostgreSQL, RabbitMQ, the Consul server and Traefik. Additional Docker hosts run one Consul client agent using `deploy/multi-server/host-agent/`.
 
-## Verified results
+## Validation status
 
-| Check | Command / action | Result |
+The deployment files and scripts have been prepared and statically checked for configuration/syntax consistency. The flexible multi-host deployment has **not yet been confirmed by a complete live deployment on two VMs** in this project package. Therefore, do not present VM-to-VM routing, service health registration, or Traefik load balancing as runtime-verified until the checks below have been performed.
+
+## Required live checks
+
+| Check | How to verify | Expected result |
 |---|---|---|
-| Distinct servers | `hostname`, `hostname -I`, `docker compose ps` on each server | vm-a and vm-b with different addresses; all services with health checks healthy |
-| Consul | UI at `http://192.168.56.11:18500` and `curl /v1/health/state/critical` | Every FireWatch service registered and passing; the critical list is empty (`[]`) |
-| Traefik | Dashboard at `http://192.168.56.11:18081` | Routers `wamsfirewatch-api` (priority 100) and `wamsfirewatch-web-ui` (priority 1) from the Consul catalog; one healthy server each |
-| RabbitMQ | `rabbitmqctl list_queues name messages consumers` | `notifications.report-created`, 0 messages, 1 consumer |
-| Asynchronous flow | Create a report next to a user with nearby alerts enabled | 1 event published and 1 acknowledged; notification stored for the nearby user and shown in the UI |
-| Authentication | Call `/api/notifications/` without a token | HTTP 401 "Sign in is required" |
-| Roles | Call `/api/admin/users/` with a regular user's token | HTTP 403 "Authority access required" |
-| CRUD | Create, read, update and delete a report | All four operations work |
-| Media upload | Upload an image for a report | The upload works |
+| Independent deployment | Deploy one service from its own `nodes/<service>/` directory | Only that service's Compose project is started |
+| Flexible placement | Deploy different services on different hosts, then swap placement | Both placements work without editing Compose files |
+| Consul registration | Query `/v1/catalog/services` and `/v1/health/service/<service-name>` | Each instance is registered with its host IP, port and passing health check |
+| Traefik routing | Open the relevant route and inspect the Traefik dashboard/logs | Requests reach the intended service |
+| Load balancing | Run at least two instances of the same HTTP service on different hosts and send repeated requests | Traefik lists both healthy backends and distributes requests between them |
+| RabbitMQ workflow | Create a report and inspect queue/worker activity | The event is consumed and the expected notification is created |
 
-## Commands used
-
-```bash
-# vm-a
-./render-consul.sh
-docker compose -f pc-a/docker-compose.yml --env-file .env up -d --build
-# vm-b
-docker compose -f pc-b/docker-compose.yml --env-file .env up -d --build
-# checks
-curl -s http://localhost:18500/v1/health/state/critical
-docker compose -f pc-a/docker-compose.yml --env-file .env exec rabbitmq rabbitmqctl list_queues name messages consumers
-```
+Record actual host IPs, commands, timestamps and observed results here after the live test.

@@ -1,0 +1,23 @@
+services:
+  consul-client:
+    image: hashicorp/consul:1.20
+    container_name: ${CONSUL_CONTAINER_NAME:-wamsfirewatch-consul-client}
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - agent
+      - -datacenter=${CONSUL_DATACENTER:-wamsfirewatch-dc1}
+      - -node=${CONSUL_NODE_NAME:?Set CONSUL_NODE_NAME}
+      - -server=false
+      - -bind=${NODE_IP:?Set NODE_IP}
+      - -advertise=${NODE_IP:?Set NODE_IP}
+      - -client=127.0.0.1
+      - -retry-join=${CONTROL_PLANE_IP:?Set CONTROL_PLANE_IP}
+      - -data-dir=/consul/data
+      - -config-dir=/consul/config
+    volumes:
+      - consul_client_data:/consul/data
+      - ../consul:/consul/config:ro
+
+volumes:
+  consul_client_data:

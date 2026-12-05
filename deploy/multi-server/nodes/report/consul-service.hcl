@@ -1,13 +1,26 @@
 service {
   name = "wamsfirewatch-report-service"
-  id = "wamsfirewatch-report-service-instance-1"
-  address = "REPLACE_WITH_NODE_IP"
-  port = 18112
-  tags = ["wamsfirewatch", "django", "report"]
+  id = "__SERVICE_ID__"
+  address = "__NODE_IP__"
+  port = __SERVICE_HOST_PORT__
+  tags = [
+    "wamsfirewatch",
+    "django",
+    "report",
+    "traefik.enable=true",
+    "traefik.http.routers.wamsfirewatch-report-internal.rule=PathPrefix(`/__internal/report`)",
+    "traefik.http.routers.wamsfirewatch-report-internal.entrypoints=web",
+    "traefik.http.routers.wamsfirewatch-report-internal.priority=50",
+    "traefik.http.routers.wamsfirewatch-report-internal.service=wamsfirewatch-report-service",
+    "traefik.http.routers.wamsfirewatch-report-internal.middlewares=wamsfirewatch-report-strip",
+    "traefik.http.middlewares.wamsfirewatch-report-strip.stripprefix.prefixes=/__internal/report",
+    "traefik.http.services.wamsfirewatch-report-service.loadbalancer.server.port=__SERVICE_HOST_PORT__"
+  ]
   check {
-    id = "wamsfirewatch-report-service-http-check"
-    http = "http://REPLACE_WITH_NODE_IP:18112/health"
+    id = "__SERVICE_ID__-health"
+    http = "http://__NODE_IP__:__SERVICE_HOST_PORT____HEALTH_PATH__"
     interval = "10s"
     timeout = "3s"
+    deregister_critical_service_after = "1m"
   }
 }

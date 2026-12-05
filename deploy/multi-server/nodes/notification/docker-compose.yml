@@ -3,19 +3,19 @@ services:
     build:
       context: ../../../../notification_service
     restart: unless-stopped
-    ports: ["18115:8010"]
+    ports: ["${SERVICE_HOST_PORT:-18115}:8010"]
     environment:
       DB_HOST: ${POSTGRES_HOST}
-      DB_PORT: 15432
+      DB_PORT: ${POSTGRES_PORT:-15432}
       DB_NAME: wamsfirewatch_notifications
       DB_USER: wamsfirewatch
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN}
-      AUTH_SERVICE_URL: http://${AUTH_NODE_IP}:18111
-      GEO_SERVICE_URL: http://${GEO_NODE_IP}:18113
-      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:5673/%2F
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+      GEO_SERVICE_URL: ${GEO_SERVICE_URL}
+      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:${RABBITMQ_PORT:-5673}/%2F
       EMAIL_HOST: ${EMAIL_HOST:-}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
@@ -28,43 +28,3 @@ services:
       interval: 10s
       timeout: 3s
       retries: 15
-
-  notification-worker:
-    build:
-      context: ../../../../notification_service
-    restart: unless-stopped
-    environment:
-      DB_HOST: ${POSTGRES_HOST}
-      DB_PORT: 15432
-      DB_NAME: wamsfirewatch_notifications
-      DB_USER: wamsfirewatch
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
-      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
-      NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN}
-      AUTH_SERVICE_URL: http://${AUTH_NODE_IP}:18111
-      GEO_SERVICE_URL: http://${GEO_NODE_IP}:18113
-      RABBITMQ_URL: amqp://wamsfirewatch:${RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:5673/%2F
-      EMAIL_HOST: ${EMAIL_HOST:-}
-      EMAIL_PORT: ${EMAIL_PORT:-587}
-      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
-      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
-      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
-      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-FireWatch <no-reply@firewatch.local>}
-    command: ["python", "-m", "core.worker"]
-    depends_on:
-      notification-service:
-        condition: service_healthy
-
-  consul-agent:
-    image: hashicorp/consul:1.20
-    restart: unless-stopped
-    network_mode: host
-    command: ["agent", "-config-file=/consul/config/client.hcl", "-config-file=/consul/config/service.hcl"]
-    volumes:
-      - ./consul-client.hcl:/consul/config/client.hcl:ro
-      - ./consul-service.hcl:/consul/config/service.hcl:ro
-      - consul_data:/consul/data
-
-volumes:
-  consul_data:

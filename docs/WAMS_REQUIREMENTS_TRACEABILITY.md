@@ -41,7 +41,7 @@ FireWatch is a community fire-reporting platform. Citizens submit geolocated rep
 
 ## Deployment
 
-Two Debian 13 servers on a host-only network (192.168.56.11 and 192.168.56.12) deployed with `deploy/two-pc`; see `docs/DEPLOYMENT_EVIDENCE.md`. The one-server-per-service layout is in `deploy/multi-server`.
+The only supported application deployment layout is `deploy/multi-server`: each service has its own Compose project and can be placed independently on any Docker host. Shared infrastructure (PostgreSQL, RabbitMQ, Consul server and Traefik) is deployed separately; each additional host runs one Consul client agent. See `docs/DEPLOYMENT_EVIDENCE.md` for the current runtime-validation status.
 
 ## Requirement mapping
 
@@ -53,9 +53,9 @@ Two Debian 13 servers on a host-only network (192.168.56.11 and 192.168.56.12) d
 | §2.4 Asynchronous communication | RabbitMQ `report.created` flow: `report_service/core/events.py`, `notification_service/core/worker.py` |
 | §2.5 Service registry/discovery | Consul server with every service registered and health-checked |
 | §2.6 Reverse proxy / load balancer | Traefik with the Consul Catalog provider |
-| §2.7 Multi-server deployment | `deploy/two-pc` (two servers) and `deploy/multi-server` (one server per service) |
+| §2.7 Multi-server deployment | `deploy/multi-server` (independent service deployment with flexible host placement) |
 | §4 Deliverables | Git repository, technical report (PDF), demo checklist, deployment record |
 
 ## Verification
 
-Automated: one Django test suite per service (`python manage.py test core`). Deployed system: see the verified results in `docs/DEPLOYMENT_EVIDENCE.md`.
+Automated: one Django test suite per service (`python manage.py test core`). Live deployment validation is pending; see `docs/DEPLOYMENT_EVIDENCE.md` for the required checks.

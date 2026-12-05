@@ -35,16 +35,27 @@ services:
   consul:
     image: hashicorp/consul:1.20
     restart: unless-stopped
-    command: ["agent", "-server", "-bootstrap-expect=1", "-datacenter=wamsfirewatch-dc1", "-ui", "-client=0.0.0.0", "-bind=0.0.0.0", "-advertise=${CONTROL_PLANE_IP:?Set CONTROL_PLANE_IP in .env}", "-config-dir=/consul/config"]
+    command:
+      - agent
+      - -server
+      - -bootstrap-expect=1
+      - -datacenter=wamsfirewatch-dc1
+      - -node=wamsfirewatch-control-plane
+      - -ui
+      - -client=0.0.0.0
+      - -bind=0.0.0.0
+      - -advertise=${CONTROL_PLANE_IP:?Set CONTROL_PLANE_IP in .env}
+      - -data-dir=/consul/data
+      - -config-dir=/consul/config
     ports:
-      - "8300:8300"
-      - "8301:8301"
+      - "8300:8300/tcp"
+      - "8301:8301/tcp"
       - "8301:8301/udp"
       - "18500:8500"
       - "8600:8600/udp"
     volumes:
-      - ./consul/control-plane-services.json:/consul/config/services.json:ro
       - wamsfirewatch_consul_data:/consul/data
+      - ./consul:/consul/config:ro
     healthcheck:
       test: ["CMD", "consul", "members"]
       interval: 10s
@@ -58,14 +69,17 @@ services:
       - "--providers.consulcatalog=true"
       - "--providers.consulcatalog.endpoint.address=consul:8500"
       - "--providers.consulcatalog.exposedbydefault=false"
-      - "--providers.consulcatalog.refreshinterval=10s"
+      - "--providers.consulcatalog.refreshinterval=5s"
       - "--entrypoints.web.address=:80"
       - "--api.dashboard=true"
       - "--api.insecure=true"
       - "--log.level=INFO"
+      - "--accesslog=true"
+      - "--accesslog.format=json"
     ports: ["18080:80", "18081:8080"]
     depends_on:
       consul: {condition: service_healthy}
+
 
   web-ui:
     build:

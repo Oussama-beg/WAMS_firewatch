@@ -11,6 +11,7 @@
         "traefik.http.routers.wamsfirewatch-web-ui.rule=PathPrefix(`/`)",
         "traefik.http.routers.wamsfirewatch-web-ui.entrypoints=web",
         "traefik.http.routers.wamsfirewatch-web-ui.priority=1",
+        "traefik.http.routers.wamsfirewatch-web-ui.service=wamsfirewatch-web-ui",
         "traefik.http.services.wamsfirewatch-web-ui.loadbalancer.server.port=8000"
       ],
       "check": {
