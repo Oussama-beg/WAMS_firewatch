@@ -6,6 +6,5 @@ db.sqlite3
 node_modules/
 dist/
 backend/media/
-.env.native
 *.log
 deploy/two-pc/consul/services.json

@@ -1,19 +1,15 @@
 # WAMS 2026 Live Demonstration Checklist
 
-Use a clean WAMS environment. Do not stop, recreate or remove the GP FireWatch stack.
+Start vm-a first, then vm-b. Application address: `http://192.168.56.11:18080/`.
 
-1. Show the architecture and identify each microservice and its own database.
-2. Open the Django Template UI through Traefik.
-3. Register a normal user and log in; show the returned token in the browser/network/API client.
-4. Show that an authenticated profile endpoint works and an unauthenticated protected endpoint is rejected.
-5. Create a fire report and demonstrate list/detail/update/delete CRUD operations.
-6. Upload report media and show the media service response.
-7. Submit a report with coordinates and demonstrate geolocation/nearby matching.
-8. Open RabbitMQ at `http://localhost:15673/` and show the durable `notifications.report-created` queue (or use `docker compose -p wamsfirewatch exec rabbitmq rabbitmqctl list_queues name messages consumers`).
-9. Create another report; show the `report.created` event being consumed by `notification-worker` and the resulting notification.
-10. Open Consul and show service registrations with passing health checks.
-11. Open Traefik dashboard and show API/Django UI routers and backend services.
-12. Show the distinct server terminals/hostnames/IP addresses for the actual multi-server deployment.
-13. Show test results and explain any known limitations honestly.
-
-**Do not claim** the local single-machine Compose network is multi-physical-server deployment. It is a rehearsal/simulation only.
+1. Show the architecture and name each microservice and its own database.
+2. Show both servers: `hostname` and `hostname -I` on vm-a (192.168.56.11) and vm-b (192.168.56.12), then `docker compose ps` on each.
+3. Open the web UI through Traefik, register a normal user and log in.
+4. Show that a protected endpoint without a token is rejected (HTTP 401).
+5. Show that a regular user is refused on the administrator endpoint (HTTP 403).
+6. Create a fire report and demonstrate list, detail, update and delete.
+7. Submit a report with coordinates and show the nearby matching.
+8. Open RabbitMQ at `http://192.168.56.11:15673/` and show the durable `notifications.report-created` queue and its consumer.
+9. Create another report near a user with alerts enabled; show the notification in that user's account.
+10. Open Consul (`:18500`) and show all services registered with passing health checks.
+11. Open the Traefik dashboard (`:18081`) and show the API and UI routers and their services.

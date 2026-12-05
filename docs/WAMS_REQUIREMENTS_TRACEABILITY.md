@@ -1,95 +1,61 @@
-# WAMS 2026 Technical Report — Requirements Traceability
+# WAMS 2026 — Requirements Traceability
 
-## Project context
+## Context
 
-FireWatch is a community fire-reporting platform. Citizens submit geolocated fire reports and can receive notifications about nearby reports. Authorities can manage reports and provide official status updates. The project is implemented as independently deployable Django services with a Django Template UI.
+FireWatch is a community fire-reporting platform. Citizens submit geolocated reports and receive notifications about nearby reports; authorities manage reports, publish official updates and moderate accounts. It is implemented as independently deployable services behind an API Gateway.
 
-**Before submission:** obtain instructor approval for the topic (§1, p.1), confirm the group has 4–5 students, and add the group members, server IPs, screenshots, API examples, test results and deployment evidence.
+## Users and needs
 
-## Business needs and target users
-
-- Public visitors: view public fire reports and information.
-- Registered users: create reports, manage profile/location preferences, comment/vote and receive notifications.
-- Authorities/administrators: review and update reports and manage accounts according to assigned permissions.
-
-## Functional and technical constraints
-
-- REST/JSON interface and CRUD/business endpoints.
-- Dedicated token authentication service and roles.
-- Django Template UI consuming the API Gateway.
-- RabbitMQ asynchronous report-created event.
-- Consul service registry/health checks.
-- Traefik reverse proxy and routing.
-- Separate service deployment on distinct hosts for final WAMS demonstration.
+- Public visitors: view public fire reports.
+- Registered users: create reports, comment and vote, manage profile and alert preferences, receive notifications.
+- Authority officers: review reports, update status, add notes, moderate regular accounts.
+- Administrators: all officer rights plus management of officer and administrator accounts.
 
 ## Service responsibilities
 
 | Service | Responsibility | Owned data |
 |---|---|---|
-| Auth | Accounts, tokens, roles, permissions | WAMS Auth DB |
-| Report | Reports, comments, votes | WAMS Reports DB |
-| Geolocation | Saved locations, distance/matching | WAMS Geo DB |
-| Media | Upload metadata and media files | WAMS Media DB + volume |
-| Notification | Notification records and delivery | WAMS Notifications DB |
-| Worker | Consume RabbitMQ events and request nearby matching | Uses Notification DB |
-| API Gateway | Public API routing, authentication-aware coordination | No business DB |
-| Frontend | Web UI | None |
+| Auth | Accounts, tokens, roles, suspension, role-change audit | wamsfirewatch_auth |
+| Report | Reports, comments, votes, authority updates | wamsfirewatch_reports |
+| Geolocation | Saved locations, distance, matching users to a report | wamsfirewatch_geo |
+| Media | Upload metadata and media files | wamsfirewatch_media + volume |
+| Notification | Notification records and delivery channels | wamsfirewatch_notifications |
+| Worker | Consumes RabbitMQ events and requests nearby matching | notification database |
+| API Gateway | Public API, authentication-aware coordination | none |
+| Web UI | Presentation layer | none |
 
 ## Asynchronous workflow
 
-1. A user submits a report through the Django Template UI.
-2. The API Gateway forwards the request to Report Service.
-3. Report Service stores the report and publishes `report.created` to the durable RabbitMQ exchange/queue.
-4. Notification Worker consumes the event.
-5. The worker calls Geolocation Service to find matching users.
-6. The worker creates notifications and invokes configured delivery channels.
+1. A user submits a report through the UI; the Gateway forwards it to the Report Service.
+2. The Report Service stores the report and publishes `report.created` to the durable exchange `firewatch.events`.
+3. RabbitMQ stores the event in `notifications.report-created`.
+4. The Notification Worker consumes the event and calls the Geolocation Service to find matching users.
+5. The worker checks each user's preferences with the Auth Service, creates the notification and triggers the enabled delivery channels.
 
 ## Security model
 
-- Auth Service issues DRF API tokens.
-- API Gateway obtains the current user from Auth Service for authenticated actions.
-- Internal service requests use `X-Internal-Token`.
-- Roles are represented in the account model; demonstrate role checks with actual test accounts.
-- Production deployment must add TLS, firewall restrictions, stronger secret management and rate limiting.
+- The Auth Service issues API tokens; the Gateway resolves the current user through it for every authenticated action.
+- Roles (user, officer, admin) are enforced in the Gateway: 401 without a token, 403 for insufficient role.
+- Internal requests use the `X-Internal-Token` header; secrets come from environment variables.
+- Role changes are recorded in an audit table.
 
-## Deployment model
+## Deployment
 
-Document actual node names, OS versions, private IP addresses, deployed service, exposed ports, Consul health status, Traefik route and date/time of validation. Do not label a single-PC Compose simulation as a multi-server deployment.
+Two Debian 13 servers on a host-only network (192.168.56.11 and 192.168.56.12) deployed with `deploy/two-pc`; see `docs/DEPLOYMENT_EVIDENCE.md`. The one-server-per-service layout is in `deploy/multi-server`.
 
-## Test results
+## Requirement mapping
 
-Fill this table only after executing the tests in the target environment.
+| Requirement | Implementation |
+|---|---|
+| §2.1 REST business application | `api_gateway`, `report_service`, `geolocation_service`, `media_service` |
+| §2.2 Authentication service | `auth_service` (tokens, roles, suspension, audit) |
+| §2.3 UI/UX application | `web_ui` |
+| §2.4 Asynchronous communication | RabbitMQ `report.created` flow: `report_service/core/events.py`, `notification_service/core/worker.py` |
+| §2.5 Service registry/discovery | Consul server with every service registered and health-checked |
+| §2.6 Reverse proxy / load balancer | Traefik with the Consul Catalog provider |
+| §2.7 Multi-server deployment | `deploy/two-pc` (two servers) and `deploy/multi-server` (one server per service) |
+| §4 Deliverables | Git repository, technical report (PDF), demo checklist, deployment record |
 
-| Test | Command / action | Result | Evidence |
-|---|---|---|---|
-| Django system checks | `./scripts/test-all.sh` | Pending execution | Attach terminal output |
-| Authentication | Register/login/profile with token | Pending execution | Screenshot/API response |
-| CRUD | Create/read/update/delete report | Pending execution | API response |
-| RabbitMQ | Publish report and consume event | Pending execution | Queue + worker log |
-| Consul | Verify all service health checks | Pending execution | Consul screenshot |
-| Traefik | Verify API/Django UI routers | Pending execution | Dashboard screenshot |
-| Multi-server | Verify distinct hosts/IPs | Pending execution | `hostname -I`, `docker ps`, Consul nodes |
+## Verification
 
-## Page 3 architecture illustration — component-by-component mapping
-
-The page-3 figure is an example architecture, while the mandatory minimums are explicitly listed in §2.1–§2.7. The following table prevents optional diagram components from being mistakenly presented as completed.
-
-| Component shown in the PDF figure | Project mapping | Status |
-|---|---|---|
-| API Gateway | `api_gateway/` | Implemented |
-| Service Layer / Services A, B, C | Auth, Report, Geolocation, Media and Notification Django services | Implemented |
-| Authorization Server | `auth_service/` with token and role checks | Implemented |
-| Service Registry | Consul | Implemented/configured; multi-host validation pending |
-| Distributed Messaging / Queue | RabbitMQ + `notification-worker` | Implemented |
-| Queue Management Interface | RabbitMQ Management UI (`http://localhost:15673/` in local Docker mode) | Implemented |
-| Load Balancer / Reverse Proxy | Traefik with Consul Catalog routing | Implemented/configured; multi-host validation pending |
-| Database Layer | Separate PostgreSQL database per domain service | Implemented |
-| Database Replication | PostgreSQL replication between database nodes | Not implemented in this edition |
-| Distributed Cache | Redis or another distributed cache | Not implemented in this edition |
-| Metrics collection | Prometheus | Not implemented in this edition |
-| Metrics visualization | Grafana | Not implemented in this edition |
-| Log processing | Logstash | Not implemented in this edition |
-| Log indexing/storage | Elasticsearch | Not implemented in this edition |
-| Log visualization | Kibana | Not implemented in this edition |
-
-The last five optional infrastructure capabilities are not among the explicit §2.1–§2.7 minimum list. Add them only if the instructor expects the full illustrative diagram rather than the stated minimum requirements.
+Automated: one Django test suite per service (`python manage.py test core`). Deployed system: see the verified results in `docs/DEPLOYMENT_EVIDENCE.md`.
